@@ -16,6 +16,7 @@
 
 namespace block_sqlreports\output;
 
+use block_sqlreports\local\report_list;
 use core_reportbuilder\permission;
 use report_sql\local\query;
 use moodle_url;
@@ -34,7 +35,8 @@ class mobile {
      * Reuses the same data + access path as the web block ({@see \block_sqlreports::get_content}):
      * the report's own view gate and per-viewer row filtering, so the app sees exactly the rows the
      * web block would show the same user. Chart display modes fall back to the table on mobile;
-     * interactive charts are a later follow-up.
+     * interactive charts are a later follow-up. The list display mode returns links to the reports
+     * instead of a table.
      *
      * @param array $args Arguments from tool_mobile_get_content (expects 'blockid').
      * @return array Templates + javascript for the app.
@@ -55,6 +57,9 @@ class mobile {
             'rowcount' => '',
             'fullurl' => '',
             'viewfull' => get_string('viewfull', 'block_sqlreports'),
+            'islist'  => false,
+            'sections' => [],
+            'noreports' => '',
         ];
 
         // Load the addressed block, failing closed on a missing/invalid id or a block that is not
@@ -83,6 +88,27 @@ class mobile {
             return self::wrap($OUTPUT, $data);
         }
 
+        // Resolve the host page course id from the block context, mirroring the web block: a block
+        // outside any course (Dashboard/system) has no course context, so pass 0 to skip the
+        // page-course filter. On a course page pass that course id.
+        $coursecontext = $blockinstance->context->get_course_context(false);
+        $pagecourseid = $coursecontext ? (int) $coursecontext->instanceid : 0;
+
+        // List mode: links to the reports the viewer may open, with the same scoping as the web block.
+        // The app gets no management link.
+        if (($config->displaymode ?? '') === 'list') {
+            $sections = report_list::for_viewer(
+                $blockinstance->context,
+                $pagecourseid,
+                (bool) ($config->showsitereports ?? 1),
+                (bool) ($config->showcoursereports ?? 1)
+            );
+            $data['islist'] = true;
+            $data['sections'] = self::list_sections($sections);
+            $data['noreports'] = get_string('noreports', 'block_sqlreports');
+            return self::wrap($OUTPUT, $data);
+        }
+
         $queryid = (int) ($config->queryid ?? 0);
         if (!$queryid) {
             // Unconfigured block: return an empty view so the app shows nothing.
@@ -99,12 +125,6 @@ class mobile {
         if (!$query->current_user_can_view_report()) {
             return self::wrap($OUTPUT, $data);
         }
-
-        // Resolve the host page course id from the block context, mirroring the web block: a block
-        // outside any course (Dashboard/system) has no course context, so pass 0 to skip the
-        // page-course filter. On a course page pass that course id.
-        $coursecontext = $blockinstance->context->get_course_context(false);
-        $pagecourseid = $coursecontext ? (int) $coursecontext->instanceid : 0;
 
         // Configured row limit: 0 = All (fetch caps internally at 5000). The app has no in-place
         // expand, so it just honours the configured limit.
@@ -153,7 +173,35 @@ class mobile {
     }
 
     /**
+     * Shape report_list sections for the mobile template: each report is a link, followed by a link
+     * to its chart report when one is available.
+     *
+     * @param array $sections Sections from {@see report_list::for_viewer()}.
+     * @return array
+     */
+    protected static function list_sections(array $sections): array {
+        $hiddenlabel = get_string('hiddenreport', 'block_sqlreports');
+        $out = [];
+        foreach ($sections as $section) {
+            $items = [];
+            foreach ($section['items'] as $item) {
+                $items[] = [
+                    'name'        => $item['name'],
+                    'url'         => $item['url'],
+                    'hidden'      => $item['hidden'],
+                    'hiddenlabel' => $hiddenlabel,
+                    'charturl'    => $item['charturl'] ?? '',
+                    'charttitle'  => get_string('viewchartfor', 'block_sqlreports', $item['name']),
+                ];
+            }
+            $out[] = ['heading' => $section['heading'], 'items' => $items];
+        }
+        return $out;
+    }
+
+    /**
      * Whether the current viewer passes the block's per-instance role restriction.
+
      *
      * Mirrors {@see \block_sqlreports::user_has_display_role}: empty config means no restriction;
      * otherwise the viewer must hold one of the configured roles in the block's context or a parent.
@@ -186,11 +234,11 @@ class mobile {
     /**
      * Wrap the view data in the app response envelope.
      *
-     * @param \core_renderer $output
+     * @param \core_renderer $output The page renderer (global $OUTPUT), used for render_from_template().
      * @param array $data Template context.
      * @return array
      */
-    protected static function wrap(\core_renderer $output, array $data): array {
+    protected static function wrap($output, array $data): array {
         return [
             'templates' => [
                 [

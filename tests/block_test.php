@@ -29,6 +29,8 @@ use report_sql\local\query;
  * @covers    \block_sqlreports
  */
 final class block_test extends \advanced_testcase {
+    use \block_sqlreports\tests\helper;
+
     /**
      * Build a standalone page for a block instance under test.
      *
@@ -54,17 +56,7 @@ final class block_test extends \advanced_testcase {
      * Drop any VIEWs left by publish() before the framework reset (which DROP TABLEs a VIEW errors on).
      */
     protected function tearDown(): void {
-        global $DB;
-        $prefix = $DB->get_prefix() . 'report_sql_v_';
-        $schemafunction = $DB->get_dbfamily() === 'postgres' ? 'current_schema()' : 'DATABASE()';
-        $views = $DB->get_records_sql(
-            "SELECT table_name FROM information_schema.views WHERE table_schema = {$schemafunction} AND table_name LIKE ?",
-            [$prefix . '%']
-        );
-        foreach ($views as $view) {
-            $name = $view->table_name ?? reset($view);
-            $DB->execute('DROP VIEW IF EXISTS ' . $name);
-        }
+        $this->drop_report_views();
         parent::tearDown();
     }
 
@@ -451,5 +443,153 @@ final class block_test extends \advanced_testcase {
 
         $content = $block->get_content();
         $this->assertSame('', $content->text);
+    }
+
+    /**
+     * A page inside a course, so the list mode's page-course scope is exercised.
+     *
+     * @param \stdClass $course
+     * @return \moodle_page
+     */
+    private function make_course_page(\stdClass $course): \moodle_page {
+        $page = new \moodle_page();
+        $page->set_context(\context_course::instance($course->id));
+        $page->set_course($course);
+        $page->set_url('/');
+        return $page;
+    }
+
+    /**
+     * A list-mode block with the default toggles (both on) unless overridden.
+     *
+     * @param array $config Config overrides.
+     * @param \moodle_page|null $page Page to render on (defaults to the system page).
+     * @param \context|null $context Block context (defaults to the system context).
+     * @return \block_sqlreports
+     */
+    private function list_block(array $config = [], ?\moodle_page $page = null, ?\context $context = null): \block_sqlreports {
+        global $CFG;
+        require_once($CFG->dirroot . '/blocks/moodleblock.class.php');
+        require_once($CFG->dirroot . '/blocks/sqlreports/block_sqlreports.php');
+
+        $block = new \block_sqlreports();
+        $block->init();
+        $block->config = (object) array_merge(
+            ['displaymode' => 'list', 'showsitereports' => 1, 'showcoursereports' => 1],
+            $config
+        );
+        $block->context = $context ?? \context_system::instance();
+        $block->page = $page ?? $this->make_page();
+        return $block;
+    }
+
+    public function test_list_mode_title_defaults_to_reports_and_custom_title_wins(): void {
+        $this->resetAfterTest();
+
+        $block = $this->list_block();
+        $block->specialization();
+        $this->assertSame(get_string('listtitle', 'block_sqlreports'), $block->title);
+
+        $block = $this->list_block(['title' => 'My list']);
+        $block->specialization();
+        $this->assertSame('My list', $block->title);
+    }
+
+    public function test_list_mode_lists_reports_and_manage_link_for_author(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $id = query::save($this->formdata(['name' => 'Listed course report', 'courseid' => $course->id,
+            'audiencetype' => query::AUDIENCE_ALLUSERS]));
+        query::get($id)->publish();
+
+        $block = $this->list_block([], $this->make_course_page($course), \context_course::instance($course->id));
+        $content = $block->get_content();
+
+        $this->assertStringContainsString('Listed course report', $content->text);
+        $this->assertStringContainsString(get_string('coursereports', 'block_sqlreports'), $content->text);
+        $this->assertStringContainsString('/report/sql/index.php?courseid=' . $course->id, $content->footer);
+    }
+
+    public function test_list_mode_hides_block_for_viewer_with_nothing_to_list(): void {
+        $this->resetAfterTest();
+        $this->setUser($this->getDataGenerator()->create_user());
+
+        $content = $this->list_block()->get_content();
+
+        $this->assertSame('', $content->text);
+        $this->assertSame('', $content->footer);
+    }
+
+    public function test_list_mode_shows_empty_message_and_manage_link_to_author(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $content = $this->list_block()->get_content();
+
+        $this->assertSame(get_string('noreports', 'block_sqlreports'), $content->text);
+        $this->assertStringContainsString('/report/sql/index.php', $content->footer);
+    }
+
+    public function test_list_mode_gives_viewers_no_manage_link(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $id = query::save($this->formdata(['name' => 'Visible to all']));
+        query::get($id)->publish();
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $content = $this->list_block()->get_content();
+
+        $this->assertStringContainsString('Visible to all', $content->text);
+        $this->assertSame('', $content->footer);
+    }
+
+    public function test_list_mode_role_gate_hides_block(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $id = query::save($this->formdata(['name' => 'Gated', 'courseid' => $course->id,
+            'audiencetype' => query::AUDIENCE_ALLUSERS]));
+        query::get($id)->publish();
+        $teacher = (int) $DB->get_field('role', 'id', ['shortname' => 'editingteacher'], MUST_EXIST);
+
+        $this->setUser($this->getDataGenerator()->create_and_enrol($course, 'student'));
+        $block = $this->list_block(
+            ['roles' => [$teacher]],
+            $this->make_course_page($course),
+            \context_course::instance($course->id)
+        );
+
+        $this->assertSame('', $block->get_content()->text);
+    }
+
+    public function test_list_source_errors_only_when_list_mode_has_no_source(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/blocks/edit_form.php');
+        require_once($CFG->dirroot . '/blocks/sqlreports/edit_form.php');
+
+        $errors = \block_sqlreports_edit_form::list_source_errors([
+            'config_displaymode' => 'list',
+            'config_showsitereports' => 0,
+            'config_showcoursereports' => 0,
+        ]);
+        $this->assertSame(
+            ['config_showsitereports' => get_string('errnolistsource', 'block_sqlreports')],
+            $errors
+        );
+
+        $this->assertSame([], \block_sqlreports_edit_form::list_source_errors([
+            'config_displaymode' => 'list',
+            'config_showsitereports' => 0,
+            'config_showcoursereports' => 1,
+        ]));
+        $this->assertSame([], \block_sqlreports_edit_form::list_source_errors([
+            'config_displaymode' => 'table',
+            'config_showsitereports' => 0,
+            'config_showcoursereports' => 0,
+        ]));
     }
 }

@@ -22,6 +22,7 @@
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use block_sqlreports\local\report_list;
 use report_sql\local\query;
 
 /**
@@ -76,6 +77,10 @@ class block_sqlreports extends block_base {
             $this->title = format_string($this->config->title);
             return;
         }
+        if (($this->config->displaymode ?? '') === 'list') {
+            $this->title = get_string('listtitle', 'block_sqlreports');
+            return;
+        }
         if (!empty($this->config->queryid)) {
             $menu = query::published_menu();
             if (isset($menu[(int) $this->config->queryid])) {
@@ -99,6 +104,11 @@ class block_sqlreports extends block_base {
         $this->content = new stdClass();
         $this->content->text   = '';
         $this->content->footer = '';
+
+        // The list mode lists reports rather than rendering one, so it needs no chosen report.
+        if (($this->config->displaymode ?? '') === 'list') {
+            return $this->get_list_content();
+        }
 
         $queryid = (int) ($this->config->queryid ?? 0);
         if (!$queryid) {
@@ -191,6 +201,76 @@ class block_sqlreports extends block_base {
         $this->content->footer = $this->build_footer($rec, $rows, $total, $expanded, $fetchlimit, $ischart, $rbtable);
 
         return $this->content;
+    }
+
+    /**
+     * Build the body for the list-of-reports display mode.
+     *
+     * Lists the published site and course reports the viewer may open (see {@see report_list}). The
+     * block hides itself when there is nothing to list, except that report authors and editors get a
+     * "No reports available" message so the empty state is visible while they set the block up.
+     *
+     * @return stdClass
+     */
+    protected function get_list_content(): stdClass {
+        if (!$this->user_has_display_role()) {
+            return $this->content;
+        }
+
+        $pagecourseid = (int) $this->page->course->id;
+        if ($pagecourseid === (int) SITEID) {
+            $pagecourseid = 0;
+        }
+
+        $sections = report_list::for_viewer(
+            $this->context,
+            $pagecourseid,
+            (bool) ($this->config->showsitereports ?? 1),
+            (bool) ($this->config->showcoursereports ?? 1)
+        );
+
+        $canmanage = has_capability('report/sql:author', \context_system::instance());
+        if ($sections) {
+            $this->content->text = $this->render_report_list($sections);
+        } else if ($canmanage || $this->page->user_is_editing()) {
+            $this->content->text = get_string('noreports', 'block_sqlreports');
+        }
+
+        if ($canmanage) {
+            $params = $pagecourseid > 0 ? ['courseid' => $pagecourseid] : [];
+            $this->content->footer = html_writer::link(
+                new moodle_url('/report/sql/index.php', $params),
+                get_string('managereports', 'block_sqlreports')
+            );
+        }
+
+        return $this->content;
+    }
+
+    /**
+     * Render the list-of-reports sections.
+     *
+     * @param array $sections Sections from {@see report_list::for_viewer()}.
+     * @return string
+     */
+    protected function render_report_list(array $sections): string {
+        global $OUTPUT;
+
+        foreach ($sections as $sectionkey => $section) {
+            foreach ($section['items'] as $itemkey => $item) {
+                if ($item['charturl'] === null) {
+                    continue;
+                }
+                $label = get_string('viewchartfor', 'block_sqlreports', $item['name']);
+                $sections[$sectionkey]['items'][$itemkey]['charttitle'] = $label;
+                $sections[$sectionkey]['items'][$itemkey]['charticon'] = $OUTPUT->pix_icon('i/chartbar', $label);
+            }
+        }
+
+        return $OUTPUT->render_from_template('block_sqlreports/report_list', [
+            'sections'    => $sections,
+            'hiddenlabel' => get_string('hiddenreport', 'block_sqlreports'),
+        ]);
     }
 
     /**

@@ -37,18 +37,33 @@ class block_sqlreports_edit_form extends block_edit_form {
     protected function specific_definition($mform): void {
         $mform->addElement('header', 'configheader', get_string('blocksettings', 'block'));
 
-        $menu = ['' => get_string('choosereport', 'block_sqlreports')] + query::published_menu();
-        $mform->addElement('select', 'config_queryid', get_string('report', 'block_sqlreports'), $menu);
-        $mform->setType('config_queryid', PARAM_INT);
-        $mform->addHelpButton('config_queryid', 'report', 'block_sqlreports');
-
         $mform->addElement('select', 'config_displaymode', get_string('displaymode', 'block_sqlreports'), [
             'auto'  => get_string('modeauto', 'block_sqlreports'),
             'table' => get_string('modetable', 'block_sqlreports'),
             'chart' => get_string('modechart', 'block_sqlreports'),
+            'list'  => get_string('modelist', 'block_sqlreports'),
         ]);
         $mform->setType('config_displaymode', PARAM_ALPHA);
         $mform->setDefault('config_displaymode', 'auto');
+
+        $menu = ['' => get_string('choosereport', 'block_sqlreports')] + query::published_menu();
+        $mform->addElement('select', 'config_queryid', get_string('report', 'block_sqlreports'), $menu);
+        $mform->setType('config_queryid', PARAM_INT);
+        $mform->addHelpButton('config_queryid', 'report', 'block_sqlreports');
+        $mform->hideIf('config_queryid', 'config_displaymode', 'eq', 'list');
+
+        // Which reports the list mode includes. Only relevant to the list display mode.
+        $mform->addElement('advcheckbox', 'config_showsitereports', get_string('showsitereports', 'block_sqlreports'));
+        $mform->setType('config_showsitereports', PARAM_BOOL);
+        $mform->setDefault('config_showsitereports', 1);
+        $mform->addHelpButton('config_showsitereports', 'showsitereports', 'block_sqlreports');
+        $mform->hideIf('config_showsitereports', 'config_displaymode', 'neq', 'list');
+
+        $mform->addElement('advcheckbox', 'config_showcoursereports', get_string('showcoursereports', 'block_sqlreports'));
+        $mform->setType('config_showcoursereports', PARAM_BOOL);
+        $mform->setDefault('config_showcoursereports', 1);
+        $mform->addHelpButton('config_showcoursereports', 'showcoursereports', 'block_sqlreports');
+        $mform->hideIf('config_showcoursereports', 'config_displaymode', 'neq', 'list');
 
         // Table layout, applied only to the Report Builder table view (mirrors block_rbreport): force
         // cards, force a table, or let Report Builder adapt to the block width. Ignored for charts.
@@ -61,6 +76,7 @@ class block_sqlreports_edit_form extends block_edit_form {
         $mform->setDefault('config_layout', constants::LAYOUT_ADAPTIVE);
         $mform->addHelpButton('config_layout', 'configlayout', 'block_sqlreports');
         $mform->hideIf('config_layout', 'config_displaymode', 'eq', 'chart');
+        $mform->hideIf('config_layout', 'config_displaymode', 'eq', 'list');
 
         // 0 = All (fetch caps internally at 5000). Named options keep the block's initial render small
         // while letting a viewer expand via the "Show all" toggle in the block itself.
@@ -76,11 +92,13 @@ class block_sqlreports_edit_form extends block_edit_form {
         $mform->setType('config_rowlimit', PARAM_INT);
         $mform->setDefault('config_rowlimit', 0);
         $mform->addHelpButton('config_rowlimit', 'rowlimit', 'block_sqlreports');
+        $mform->hideIf('config_rowlimit', 'config_displaymode', 'eq', 'list');
 
         $mform->addElement('advcheckbox', 'config_showfull', get_string('showfull', 'block_sqlreports'));
         $mform->setType('config_showfull', PARAM_BOOL);
         $mform->setDefault('config_showfull', 0);
         $mform->addHelpButton('config_showfull', 'showfull', 'block_sqlreports');
+        $mform->hideIf('config_showfull', 'config_displaymode', 'eq', 'list');
 
         // Columns to hide from the rendered table. Options come from the currently-bound query, so
         // the report must be chosen and saved once before its columns can be picked.
@@ -103,6 +121,7 @@ class block_sqlreports_edit_form extends block_edit_form {
             $sel->setMultiple(true);
             $mform->setType('config_hidecolumns', PARAM_TEXT);
             $mform->addHelpButton('config_hidecolumns', 'hidecolumns', 'block_sqlreports');
+            $mform->hideIf('config_hidecolumns', 'config_displaymode', 'eq', 'list');
         } else {
             $mform->addElement(
                 'static',
@@ -110,6 +129,7 @@ class block_sqlreports_edit_form extends block_edit_form {
                 get_string('hidecolumns', 'block_sqlreports'),
                 get_string($queryid ? 'hidecolumnsnone' : 'hidecolumnspickfirst', 'block_sqlreports')
             );
+            $mform->hideIf('hidecolumnsnote', 'config_displaymode', 'eq', 'list');
         }
 
         // Restrict who sees the block by role. Empty = no restriction (everyone who can already view
@@ -130,5 +150,32 @@ class block_sqlreports_edit_form extends block_edit_form {
 
         $mform->addElement('text', 'config_title', get_string('blocktitle', 'block_sqlreports'));
         $mform->setType('config_title', PARAM_TEXT);
+    }
+
+    /**
+     * Validate the form, including the list mode's source choice.
+     *
+     * @param array $data Submitted data.
+     * @param array $files Uploaded files.
+     * @return array Errors keyed by element name.
+     */
+    public function validation($data, $files): array {
+        return array_merge(parent::validation($data, $files), self::list_source_errors($data));
+    }
+
+    /**
+     * Errors for the list display mode when it would list no source at all.
+     *
+     * @param array $data Submitted data.
+     * @return array<string, string> Errors keyed by element name (empty when valid).
+     */
+    public static function list_source_errors(array $data): array {
+        if (($data['config_displaymode'] ?? '') !== 'list') {
+            return [];
+        }
+        if (empty($data['config_showsitereports']) && empty($data['config_showcoursereports'])) {
+            return ['config_showsitereports' => get_string('errnolistsource', 'block_sqlreports')];
+        }
+        return [];
     }
 }

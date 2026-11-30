@@ -29,6 +29,10 @@
     * rowcount - Row-count label (empty when no rows).
     * fullurl - URL of the full report (empty when none).
     * viewfull - "View full report" link label.
+    * islist - Whether the list display mode is in use (renders sections instead of the table).
+    * sections - List mode: array of { heading, items: [ { name, url, hidden, hiddenlabel, charturl,
+      charttitle } ] }.
+    * noreports - List mode: message shown when there are no reports to list.
 
     Example context (json):
     {
@@ -57,6 +61,28 @@
         </ion-card>
     <%/error%>
     <%^error%>
+        <%#islist%>
+            <%#sections%>
+                <ion-list>
+                    <ion-list-header><ion-label><% heading %></ion-label></ion-list-header>
+                    <%#items%>
+                        <ion-item href="<% url %>" core-link detail="true">
+                            <ion-label<%#hidden%> color="medium"<%/hidden%>><% name %></ion-label>
+                            <%#hidden%><ion-note slot="end"><% hiddenlabel %></ion-note><%/hidden%>
+                        </ion-item>
+                        <%#charturl%>
+                            <ion-item href="<% charturl %>" core-link detail="true">
+                                <ion-label><% charttitle %></ion-label>
+                            </ion-item>
+                        <%/charturl%>
+                    <%/items%>
+                </ion-list>
+            <%/sections%>
+            <%^sections%>
+                <core-empty-box icon="fas-table" message="<% noreports %>"></core-empty-box>
+            <%/sections%>
+        <%/islist%>
+        <%^islist%>
         <%#hasrows%>
             <div class="core-table-responsive">
                 <table class="block_sqlreports-mobile-table">
@@ -88,5 +114,6 @@
                 <ion-label><% viewfull %></ion-label>
             </ion-item>
         <%/fullurl%>
+        <%/islist%>
     <%/error%>
 </div>
