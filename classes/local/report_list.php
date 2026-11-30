@@ -89,11 +89,9 @@ class report_list {
         global $DB;
 
         $canseehidden = has_capability('block/sqlreports:viewhiddenreports', $blockcontext);
-        $records = $DB->get_records(
-            query::TABLE,
-            ['status' => query::STATUS_PUBLISHED, 'courseid' => $courseid],
-            'name ASC'
-        );
+        // No SQL ORDER BY: collation differs between databases (MSSQL, PostgreSQL, MySQL), so names are
+        // sorted in PHP below for a consistent order everywhere.
+        $records = $DB->get_records(query::TABLE, ['status' => query::STATUS_PUBLISHED, 'courseid' => $courseid]);
 
         $items = [];
         foreach ($records as $rec) {
@@ -115,7 +113,8 @@ class report_list {
                 'charturl' => self::chart_url($query),
             ];
         }
-        return $items;
+        \core_collator::asort_array_of_arrays_by_key($items, 'name');
+        return array_values($items);
     }
 
     /**
