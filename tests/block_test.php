@@ -483,6 +483,9 @@ final class block_test extends \advanced_testcase {
         return $block;
     }
 
+    /**
+     * In list mode the title defaults to "Reports", and a custom title still wins.
+     */
     public function test_list_mode_title_defaults_to_reports_and_custom_title_wins(): void {
         $this->resetAfterTest();
 
@@ -495,6 +498,9 @@ final class block_test extends \advanced_testcase {
         $this->assertSame('My list', $block->title);
     }
 
+    /**
+     * An author sees the course's reports under a heading, plus the manage link scoped to the course.
+     */
     public function test_list_mode_lists_reports_and_manage_link_for_author(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -512,6 +518,9 @@ final class block_test extends \advanced_testcase {
         $this->assertStringContainsString('/report/sql/index.php?courseid=' . $course->id, $content->footer);
     }
 
+    /**
+     * A viewer with nothing to list and no authoring access gets an empty block, so it hides.
+     */
     public function test_list_mode_hides_block_for_viewer_with_nothing_to_list(): void {
         $this->resetAfterTest();
         $this->setUser($this->getDataGenerator()->create_user());
@@ -522,6 +531,9 @@ final class block_test extends \advanced_testcase {
         $this->assertSame('', $content->footer);
     }
 
+    /**
+     * An author with nothing to list sees "No reports available" and the manage link.
+     */
     public function test_list_mode_shows_empty_message_and_manage_link_to_author(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -532,6 +544,9 @@ final class block_test extends \advanced_testcase {
         $this->assertStringContainsString('/report/sql/index.php', $content->footer);
     }
 
+    /**
+     * A viewer without authoring access sees the reports but no manage link.
+     */
     public function test_list_mode_gives_viewers_no_manage_link(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -545,6 +560,9 @@ final class block_test extends \advanced_testcase {
         $this->assertSame('', $content->footer);
     }
 
+    /**
+     * The per-instance role restriction hides the list from viewers who lack the configured role.
+     */
     public function test_list_mode_role_gate_hides_block(): void {
         global $DB;
         $this->resetAfterTest();
@@ -566,6 +584,9 @@ final class block_test extends \advanced_testcase {
         $this->assertSame('', $block->get_content()->text);
     }
 
+    /**
+     * The edit form rejects list mode only when both the site and course toggles are off.
+     */
     public function test_list_source_errors_only_when_list_mode_has_no_source(): void {
         global $CFG;
         require_once($CFG->dirroot . '/blocks/edit_form.php');

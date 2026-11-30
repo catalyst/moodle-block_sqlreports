@@ -21,31 +21,27 @@
 
     Context variables required for this template:
     * sections - Array of sections, each with heading (string) and items (array). An item has name,
-      url, hidden (bool), and optionally charturl, charttitle and charticon (pre-rendered icon HTML).
-    * hiddenlabel - Badge text shown beside hidden reports.
+      url, and optionally charturl and charttitle.
 
     Example context (json):
     {
-        "hiddenlabel": "Hidden",
         "sections": [
             {
                 "heading": "Site reports",
                 "items": [
-                    { "name": "Site - anyone", "url": "https://example.com/reportbuilder/view.php?id=1", "hidden": false },
+                    { "name": "Site - anyone", "url": "https://example.com/reportbuilder/view.php?id=1" },
                     {
                         "name": "Site - chart",
                         "url": "https://example.com/reportbuilder/view.php?id=2",
-                        "hidden": false,
                         "charturl": "https://example.com/reportbuilder/view.php?id=3",
-                        "charttitle": "View chart for Site - chart",
-                        "charticon": "<img alt=\"View chart for Site - chart\" src=\"chart.svg\">"
+                        "charttitle": "View chart for Site - chart"
                     }
                 ]
             },
             {
                 "heading": "Course reports",
                 "items": [
-                    { "name": "Course A - hidden", "url": "https://example.com/reportbuilder/view.php?id=4", "hidden": true }
+                    { "name": "Course A - all enrolled", "url": "https://example.com/reportbuilder/view.php?id=4" }
                 ]
             }
         ]
@@ -57,12 +53,11 @@
         <ul class="list-unstyled sqlreports-list">
             {{#items}}
                 <li class="sqlreports-list-item">
-                    <a href="{{url}}"{{#hidden}} class="dimmed_text"{{/hidden}}>{{name}}</a>
-                    {{#hidden}}
-                        <span class="badge sqlreports-badge-hidden">{{hiddenlabel}}</span>
-                    {{/hidden}}
+                    <a href="{{url}}">{{name}}</a>
                     {{#charturl}}
-                        <a href="{{charturl}}" class="sqlreports-chartlink" title="{{charttitle}}">{{{charticon}}}</a>
+                        <a href="{{charturl}}" class="sqlreports-chartlink" title="{{charttitle}}">
+                            {{#pix}}i/chartbar, core, {{charttitle}}{{/pix}}
+                        </a>
                     {{/charturl}}
                 </li>
             {{/items}}

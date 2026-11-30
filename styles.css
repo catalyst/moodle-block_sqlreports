@@ -58,13 +58,7 @@
     cursor: copy;
 }
 
-/* List-of-reports display mode: a hidden report is flagged with a neutral badge. */
-.block_sqlreports .sqlreports-badge-hidden {
-    background-color: #6c757d;
-    color: #fff;
-    margin-left: 0.25rem;
-}
-
+/* List-of-reports display mode. */
 .block_sqlreports .sqlreports-list-item {
     margin-bottom: 0.25rem;
 }

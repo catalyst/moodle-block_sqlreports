@@ -16,62 +16,44 @@
 
 namespace block_sqlreports\local;
 
-use core_reportbuilder\local\models\report as report_model;
-use core_reportbuilder\permission;
 use report_sql\local\query;
 
 /**
  * Builds the "list of reports" display mode: the published reports a viewer may open, grouped into
- * site reports and course reports. Returns plain data so the web block and the mobile output share
- * one scoping and access path.
+ * site reports and course reports. The web block and the mobile output share this one scoping and
+ * access path.
+ *
+ * Access is decided entirely by report_sql ({@see query::current_user_can_view_report()}); this class
+ * adds no restriction of its own.
  *
  * @package   block_sqlreports
- * @copyright 2026 Marcus Green
+ * @copyright 2026 Catalyst IT Australia
+ * @author    Matthew Hilton <matthewhilton@catalyst-au.net>
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-class report_list {
-    /** Section key for reports not tied to a course. */
-    public const SECTION_SITE = 'site';
-
-    /** Section key for reports scoped to the page's course. */
-    public const SECTION_COURSE = 'course';
-
+final class report_list {
     /**
-     * Sections of reports the viewer may open, omitting any section with no items.
+     * Groups of reports the viewer may open, omitting any group with no reports.
      *
-     * Each section is ['key' => 'site'|'course', 'heading' => string, 'items' => array]. Each item is
-     * ['name' => string, 'url' => string, 'hidden' => bool, 'charturl' => string|null]. Hidden reports
-     * (visible = 0) are only included for viewers holding block/sqlreports:viewhiddenreports in the
-     * block context.
-     *
-     * @param \context $blockcontext The block instance context (used for the hidden-report capability).
-     * @param int $pagecourseid Course the block is on; 0 or SITEID means there is no course section.
-     * @param bool $showsite Whether to include the site reports section.
-     * @param bool $showcourse Whether to include the course reports section.
-     * @return array<int, array{key: string, heading: string, items: array}>
+     * @param int $pagecourseid Course the block is on; 0 or SITEID means there is no course group.
+     * @param bool $showsite Whether to include the site reports group.
+     * @param bool $showcourse Whether to include the course reports group.
+     * @return report_list_section[]
      */
-    public static function for_viewer(\context $blockcontext, int $pagecourseid, bool $showsite, bool $showcourse): array {
+    public static function for_viewer(int $pagecourseid, bool $showsite, bool $showcourse): array {
         $sections = [];
 
         if ($showsite) {
-            $items = self::items_for_course($blockcontext, 0);
+            $items = self::items_for_course(0);
             if ($items) {
-                $sections[] = [
-                    'key'     => self::SECTION_SITE,
-                    'heading' => get_string('sitereports', 'block_sqlreports'),
-                    'items'   => $items,
-                ];
+                $sections[] = new report_list_section(section_type::Site, $items);
             }
         }
 
         if ($showcourse && $pagecourseid > 0 && $pagecourseid !== (int) SITEID) {
-            $items = self::items_for_course($blockcontext, $pagecourseid);
+            $items = self::items_for_course($pagecourseid);
             if ($items) {
-                $sections[] = [
-                    'key'     => self::SECTION_COURSE,
-                    'heading' => get_string('coursereports', 'block_sqlreports'),
-                    'items'   => $items,
-                ];
+                $sections[] = new report_list_section(section_type::Course, $items);
             }
         }
 
@@ -79,26 +61,40 @@ class report_list {
     }
 
     /**
-     * Published reports bound to a course (0 = site), filtered to those the viewer may open.
+     * Template context for a list of groups.
      *
-     * @param \context $blockcontext The block instance context.
-     * @param int $courseid Course id, or 0 for site reports.
-     * @return array<int, array{name: string, url: string, hidden: bool, charturl: ?string}>
+     * @param report_list_section[] $sections Groups from {@see for_viewer()}.
+     * @return array[]
      */
-    private static function items_for_course(\context $blockcontext, int $courseid): array {
+    public static function export_sections(array $sections): array {
+        return array_map(
+            static fn(report_list_section $section): array => $section->to_array(),
+            $sections
+        );
+    }
+
+    /**
+     * Published reports bound to a course (0 = site) that the viewer may open, sorted by name.
+     *
+     * Costs a few queries per report (loading the query, then the Report Builder access check), so
+     * the total grows with the number of published reports for that course, not with course size.
+     *
+     * @param int $courseid Course id, or 0 for site reports.
+     * @return report_list_item[]
+     */
+    private static function items_for_course(int $courseid): array {
         global $DB;
 
-        $canseehidden = has_capability('block/sqlreports:viewhiddenreports', $blockcontext);
-        // No SQL ORDER BY: collation differs between databases (MSSQL, PostgreSQL, MySQL), so names are
-        // sorted in PHP below for a consistent order everywhere.
-        $records = $DB->get_records(query::TABLE, ['status' => query::STATUS_PUBLISHED, 'courseid' => $courseid]);
+        $records = $DB->get_records(
+            query::TABLE,
+            ['status' => query::STATUS_PUBLISHED, 'courseid' => $courseid],
+            '',
+            'id, name, reportid, chartmeta'
+        );
 
         $items = [];
         foreach ($records as $rec) {
-            $hidden = !(bool) $rec->visible;
-            if ($hidden && !$canseehidden) {
-                continue;
-            }
+            // Nothing to link to without a bound Report Builder report.
             if (empty($rec->reportid)) {
                 continue;
             }
@@ -106,32 +102,41 @@ class report_list {
             if (!$query->current_user_can_view_report()) {
                 continue;
             }
-            $items[] = [
-                'name'     => format_string($rec->name),
-                'url'      => (new \moodle_url('/reportbuilder/view.php', ['id' => (int) $rec->reportid]))->out(false),
-                'hidden'   => $hidden,
-                'charturl' => self::chart_url($query),
-            ];
+            $items[] = new report_list_item(
+                name: format_string($rec->name),
+                url: new \moodle_url('/reportbuilder/view.php', ['id' => (int) $rec->reportid]),
+                charturl: self::chart_url($rec, $query),
+            );
         }
-        \core_collator::asort_array_of_arrays_by_key($items, 'name');
+
+        // Sorted here, not with SQL ORDER BY, so the order is the same whatever the database collation.
+        \core_collator::asort_objects_by_property($items, 'name');
         return array_values($items);
     }
 
     /**
-     * URL of the bound chart report, or null when there is no chart or the viewer may not open it.
+     * URL of the report's chart page, or null when it has no chart.
      *
+     * The chart report is created with the same context and audience as the data report, so a viewer
+     * who passed {@see query::current_user_can_view_report()} may open it too (chart.php relies on the
+     * same fact when it redirects to it).
+     *
+     * @param \stdClass $rec The query record (needs chartmeta).
      * @param query $query The published query.
-     * @return string|null
+     * @return \moodle_url|null
      */
-    private static function chart_url(query $query): ?string {
-        $chartid = $query->chart_report_id();
-        if ($chartid <= 0) {
+    private static function chart_url(\stdClass $rec, query $query): ?\moodle_url {
+        // The chart lookup scans plugin config when nothing is stored, so only ask for queries that
+        // are configured with a chart rather than paying that for every report in the list.
+        $chartmeta = $rec->chartmeta ? json_decode($rec->chartmeta, true) : [];
+        if (empty($chartmeta['type']) || $chartmeta['type'] === 'none') {
             return null;
         }
-        $model = report_model::get_record(['id' => $chartid]);
-        if (!$model || !permission::can_view_report($model)) {
+
+        $chartreportid = $query->chart_report_id();
+        if (!$chartreportid) {
             return null;
         }
-        return (new \moodle_url('/reportbuilder/view.php', ['id' => $chartid]))->out(false);
+        return new \moodle_url('/reportbuilder/view.php', ['id' => $chartreportid]);
     }
 }

@@ -16,31 +16,36 @@
 
 namespace block_sqlreports\tests;
 
+use report_sql\local\query;
+use report_sql\local\sql\view;
+
 /**
  * Shared test plumbing for block_sqlreports.
  *
  * @package   block_sqlreports
- * @copyright 2026 Marcus Green
+ * @copyright 2026 Catalyst IT Australia
+ * @author    Matthew Hilton <matthewhilton@catalyst-au.net>
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 trait helper {
+    /**
+     * Use a real renderer for the global $OUTPUT, as in a web request.
+     *
+     * PHPUnit leaves a bootstrap stand-in there, which code that type-hints a renderer rejects.
+     */
+    protected function use_real_renderer(): void {
+        global $PAGE, $OUTPUT;
+        $PAGE->set_url('/');
+        $PAGE->set_context(\context_system::instance());
+        $OUTPUT = $PAGE->get_renderer('core');
+    }
     /**
      * Drop the VIEWs left by publish() before the framework reset, which DROP TABLEs and errors on a VIEW.
      */
     protected function drop_report_views(): void {
         global $DB;
-        $prefix = $DB->get_prefix() . 'report_sql_v_';
-        $scope = match ($DB->get_dbfamily()) {
-            'postgres' => 'table_schema = current_schema()',
-            'mssql' => 'table_catalog = DB_NAME()',
-            default => 'table_schema = DATABASE()',
-        };
-        $views = $DB->get_records_sql(
-            "SELECT table_name AS table_name FROM information_schema.views WHERE {$scope} AND table_name LIKE ?",
-            [$prefix . '%']
-        );
-        foreach ($views as $view) {
-            $DB->execute('DROP VIEW IF EXISTS ' . $view->table_name);
+        foreach ($DB->get_fieldset(query::TABLE, 'id') as $queryid) {
+            view::drop((int) $queryid);
         }
     }
 }

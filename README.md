@@ -29,19 +29,16 @@ report viewer.
 - **Lists reports.** Display mode `list` ("List of reports") shows links to published reports
   instead of rendering one. Two toggles choose the sources: **Site reports** (reports not tied to
   a course) and **Course reports** (reports for the course the block is on; empty on the front
-  page and Dashboard). Each viewer sees only reports they may open. Hidden reports are left out
-  unless the viewer has `block/sqlreports:viewhiddenreports`, and are then flagged "Hidden". A
-  chart icon links to the bound chart report when one exists. Authors also get a "Manage reports"
-  link, and the block shows "No reports available" when there is nothing to list.
+  page and Dashboard). Each viewer sees only the reports report_sql lets them open
+  (`current_user_can_view_report()`); the block adds no rules of its own. A chart icon links to
+  the report's chart when it has one. Authors also get a "Manage reports" link, and the block
+  shows "No reports available" when there is nothing to list.
 
-  > **Difference from Configurable Reports:** the old Configurable Reports block's "role in
-  > course" permission checks the viewer's role in the context of the page showing the block. So
-  > a teacher-only report appears on that teacher's course page but not on the front page or
-  > Dashboard. List mode instead uses the report's Report Builder audience, which does not depend
-  > on the page: a report is listed wherever its audience admits the viewer. This is the same
-  > check `/reportbuilder/view.php` applies when the link is followed. If you migrate from
-  > Configurable Reports, a staff-only site report may therefore appear on more pages than
-  > before; narrow its audience (e.g. *Has system role*) if that matters.
+  > **Difference from Configurable Reports:** Configurable Reports decides who can see a report
+  > from the page the block is on, so a teachers-only report shows on that teacher's course page
+  > but not on the front page. List mode uses the report's audience instead, which is the same
+  > on every page. So a report can show on more pages than it did in Configurable Reports. To
+  > limit it, narrow the report's audience in report_sql.
 - **Respects per-viewer access.** The block calls the same access path as the Report Builder
   viewer (`current_user_can_view_report()`) and fetches rows through the shared
   `fetch_rows_for_viewer()`. So one shared block instance shows **each viewer only their own
@@ -88,9 +85,6 @@ Defined in `db/access.php`:
   `editingteacher` and `manager` by default; carries `RISK_SPAM | RISK_XSS`.
 - `block/sqlreports:myaddinstance` — add the block to a personal Dashboard. Granted to all
   users so anyone can pin a report to their own `/my` page.
-- `block/sqlreports:viewhiddenreports` — in the list display mode, see reports that are hidden
-  (`visible = 0`). Granted to `manager` by default and checked in the block's own context. Hidden
-  reports are shown dimmed with a "Hidden" badge.
 
 The block grants *placement*; the report's own Report Builder access still gates the *data*.
 
@@ -107,14 +101,16 @@ The block grants *placement*; the report's own Report Builder access still gates
 
 ```
 block_sqlreports.php   Block class: init, formats, get_content, table/chart/list rendering
+classes/display_mode.php  Display mode enum (auto / table / chart / list)
 classes/local/report_list.php  List-of-reports scoping and access (web + mobile)
+classes/local/report_list_section.php, report_list_item.php, section_type.php  List data types
 edit_form.php             Per-instance config form
 db/access.php             Capabilities
 lang/en/...               English strings
 templates/report_list.mustache  List-of-reports template (web)
 amd/src/expand.js         Client-side chart expand/fullscreen modal (ES6 source)
 amd/build/...             Built AMD (grunt output)
-styles.css                Chart modal / fullscreen layout, list badges
+styles.css                Chart modal / fullscreen layout, list styling
 tests/block_test.php      Block PHPUnit tests
 tests/local/report_list_test.php  report_list PHPUnit tests
 tests/output/mobile_test.php      Mobile output PHPUnit tests
@@ -128,7 +124,7 @@ PHPUnit tests in `tests/block_test.php` cover: class load + applicable formats, 
 editing-teacher capability default, the published-report picker feed, table rendering + footer
 link, chart mode emitting the Expand trigger, the row-count + "Show all"/"Show fewer" toggle, and
 empty content when unconfigured. `tests/local/report_list_test.php` covers the list mode's
-scoping, toggles, audiences, hidden-report capability, unpublished reports, and chart links.
+scoping, toggles, audiences, unpublished reports, and chart links.
 `tests/output/mobile_test.php` covers the mobile list output. Shared test plumbing lives in
 `tests/classes/helper.php`.
 

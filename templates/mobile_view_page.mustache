@@ -30,8 +30,7 @@
     * fullurl - URL of the full report (empty when none).
     * viewfull - "View full report" link label.
     * islist - Whether the list display mode is in use (renders sections instead of the table).
-    * sections - List mode: array of { heading, items: [ { name, url, hidden, hiddenlabel, charturl,
-      charttitle } ] }.
+    * sections - List mode: array of { heading, items: [ { name, url, charturl, charttitle } ] }.
     * noreports - List mode: message shown when there are no reports to list.
 
     Example context (json):
@@ -67,8 +66,7 @@
                     <ion-list-header><ion-label><% heading %></ion-label></ion-list-header>
                     <%#items%>
                         <ion-item href="<% url %>" core-link detail="true">
-                            <ion-label<%#hidden%> color="medium"<%/hidden%>><% name %></ion-label>
-                            <%#hidden%><ion-note slot="end"><% hiddenlabel %></ion-note><%/hidden%>
+                            <ion-label><% name %></ion-label>
                         </ion-item>
                         <%#charturl%>
                             <ion-item href="<% charturl %>" core-link detail="true">

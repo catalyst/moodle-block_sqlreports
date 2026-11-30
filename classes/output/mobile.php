@@ -16,8 +16,8 @@
 
 namespace block_sqlreports\output;
 
+use block_sqlreports\display_mode;
 use block_sqlreports\local\report_list;
-use core_reportbuilder\permission;
 use report_sql\local\query;
 use moodle_url;
 
@@ -96,15 +96,14 @@ class mobile {
 
         // List mode: links to the reports the viewer may open, with the same scoping as the web block.
         // The app gets no management link.
-        if (($config->displaymode ?? '') === 'list') {
+        if (display_mode::from_config($config) === display_mode::ReportList) {
             $sections = report_list::for_viewer(
-                $blockinstance->context,
-                $pagecourseid,
-                (bool) ($config->showsitereports ?? 1),
-                (bool) ($config->showcoursereports ?? 1)
+                pagecourseid: $pagecourseid,
+                showsite: (bool) ($config->showsitereports ?? 1),
+                showcourse: (bool) ($config->showcoursereports ?? 1)
             );
             $data['islist'] = true;
-            $data['sections'] = self::list_sections($sections);
+            $data['sections'] = report_list::export_sections($sections);
             $data['noreports'] = get_string('noreports', 'block_sqlreports');
             return self::wrap($OUTPUT, $data);
         }
@@ -173,35 +172,7 @@ class mobile {
     }
 
     /**
-     * Shape report_list sections for the mobile template: each report is a link, followed by a link
-     * to its chart report when one is available.
-     *
-     * @param array $sections Sections from {@see report_list::for_viewer()}.
-     * @return array
-     */
-    protected static function list_sections(array $sections): array {
-        $hiddenlabel = get_string('hiddenreport', 'block_sqlreports');
-        $out = [];
-        foreach ($sections as $section) {
-            $items = [];
-            foreach ($section['items'] as $item) {
-                $items[] = [
-                    'name'        => $item['name'],
-                    'url'         => $item['url'],
-                    'hidden'      => $item['hidden'],
-                    'hiddenlabel' => $hiddenlabel,
-                    'charturl'    => $item['charturl'] ?? '',
-                    'charttitle'  => get_string('viewchartfor', 'block_sqlreports', $item['name']),
-                ];
-            }
-            $out[] = ['heading' => $section['heading'], 'items' => $items];
-        }
-        return $out;
-    }
-
-    /**
      * Whether the current viewer passes the block's per-instance role restriction.
-
      *
      * Mirrors {@see \block_sqlreports::user_has_display_role}: empty config means no restriction;
      * otherwise the viewer must hold one of the configured roles in the block's context or a parent.
@@ -234,11 +205,11 @@ class mobile {
     /**
      * Wrap the view data in the app response envelope.
      *
-     * @param \core_renderer $output The page renderer (global $OUTPUT), used for render_from_template().
+     * @param \core_renderer $output
      * @param array $data Template context.
      * @return array
      */
-    protected static function wrap($output, array $data): array {
+    protected static function wrap(\core_renderer $output, array $data): array {
         return [
             'templates' => [
                 [

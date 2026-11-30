@@ -22,6 +22,7 @@
  * @license   https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+use block_sqlreports\display_mode;
 use block_sqlreports\local\report_list;
 use report_sql\local\query;
 
@@ -77,7 +78,7 @@ class block_sqlreports extends block_base {
             $this->title = format_string($this->config->title);
             return;
         }
-        if (($this->config->displaymode ?? '') === 'list') {
+        if (display_mode::from_config($this->config) === display_mode::ReportList) {
             $this->title = get_string('listtitle', 'block_sqlreports');
             return;
         }
@@ -105,8 +106,10 @@ class block_sqlreports extends block_base {
         $this->content->text   = '';
         $this->content->footer = '';
 
+        $mode = display_mode::from_config($this->config);
+
         // The list mode lists reports rather than rendering one, so it needs no chosen report.
-        if (($this->config->displaymode ?? '') === 'list') {
+        if ($mode === display_mode::ReportList) {
             return $this->get_list_content();
         }
 
@@ -171,8 +174,7 @@ class block_sqlreports extends block_base {
 
         $chartmeta = $rec->chartmeta ? json_decode($rec->chartmeta, true) : [];
         $haschart  = !empty($chartmeta['type']) && $chartmeta['type'] !== 'none';
-        $mode      = $this->config->displaymode ?? 'auto';
-        $ischart   = $rows && ($mode === 'chart' || ($mode === 'auto' && $haschart));
+        $ischart   = $rows && ($mode === display_mode::Chart || ($mode === display_mode::Auto && $haschart));
 
         // Columns the instance is configured to hide, plus — when the page-course filter actually
         // applied (course page, not Dashboard) — the page-course column itself, which is constant
@@ -223,10 +225,9 @@ class block_sqlreports extends block_base {
         }
 
         $sections = report_list::for_viewer(
-            $this->context,
-            $pagecourseid,
-            (bool) ($this->config->showsitereports ?? 1),
-            (bool) ($this->config->showcoursereports ?? 1)
+            pagecourseid: $pagecourseid,
+            showsite: (bool) ($this->config->showsitereports ?? 1),
+            showcourse: (bool) ($this->config->showcoursereports ?? 1)
         );
 
         $canmanage = has_capability('report/sql:author', \context_system::instance());
@@ -248,28 +249,16 @@ class block_sqlreports extends block_base {
     }
 
     /**
-     * Render the list-of-reports sections.
+     * Render the list-of-reports groups.
      *
-     * @param array $sections Sections from {@see report_list::for_viewer()}.
+     * @param \block_sqlreports\local\report_list_section[] $sections Groups from {@see report_list::for_viewer()}.
      * @return string
      */
     protected function render_report_list(array $sections): string {
         global $OUTPUT;
 
-        foreach ($sections as $sectionkey => $section) {
-            foreach ($section['items'] as $itemkey => $item) {
-                if ($item['charturl'] === null) {
-                    continue;
-                }
-                $label = get_string('viewchartfor', 'block_sqlreports', $item['name']);
-                $sections[$sectionkey]['items'][$itemkey]['charttitle'] = $label;
-                $sections[$sectionkey]['items'][$itemkey]['charticon'] = $OUTPUT->pix_icon('i/chartbar', $label);
-            }
-        }
-
         return $OUTPUT->render_from_template('block_sqlreports/report_list', [
-            'sections'    => $sections,
-            'hiddenlabel' => get_string('hiddenreport', 'block_sqlreports'),
+            'sections' => report_list::export_sections($sections),
         ]);
     }
 

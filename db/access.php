@@ -49,15 +49,4 @@ $capabilities = [
         ],
         'clonepermissionsfrom' => 'moodle/my:manageblocks',
     ],
-
-    // See hidden (visible = 0) reports in the list-of-reports display mode. Without it, hidden
-    // reports are left out of the list entirely. Granted to managers only, and checked against the
-    // block's own context so it can be overridden per block.
-    'block/sqlreports:viewhiddenreports' => [
-        'captype'              => 'read',
-        'contextlevel'         => CONTEXT_BLOCK,
-        'archetypes'           => [
-            'manager' => CAP_ALLOW,
-        ],
-    ],
 ];
