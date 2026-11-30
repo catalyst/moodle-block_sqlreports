@@ -76,9 +76,6 @@ final class report_list {
     /**
      * Published reports bound to a course (0 = site) that the viewer may open, sorted by name.
      *
-     * Costs a few queries per report (loading the query, then the Report Builder access check), so
-     * the total grows with the number of published reports for that course, not with course size.
-     *
      * @param int $courseid Course id, or 0 for site reports.
      * @return report_list_item[]
      */
@@ -89,23 +86,21 @@ final class report_list {
             query::TABLE,
             ['status' => query::STATUS_PUBLISHED, 'courseid' => $courseid],
             '',
-            'id, name, reportid, chartmeta'
+            'id, name, reportid, chartreportid'
         );
 
         $items = [];
         foreach ($records as $rec) {
             // Nothing to link to without a bound Report Builder report.
-            if (empty($rec->reportid)) {
+            if (empty($rec->reportid) || !query::get((int) $rec->id)->current_user_can_view_report()) {
                 continue;
             }
-            $query = query::get((int) $rec->id);
-            if (!$query->current_user_can_view_report()) {
-                continue;
-            }
+            // The chart report has the same context and audience as the data report, so no separate
+            // access check is needed for its link (chart.php relies on the same fact).
             $items[] = new report_list_item(
                 name: format_string($rec->name),
-                url: new \moodle_url('/reportbuilder/view.php', ['id' => (int) $rec->reportid]),
-                charturl: self::chart_url($rec, $query),
+                url: self::report_url((int) $rec->reportid),
+                charturl: empty($rec->chartreportid) ? null : self::report_url((int) $rec->chartreportid),
             );
         }
 
@@ -115,28 +110,12 @@ final class report_list {
     }
 
     /**
-     * URL of the report's chart page, or null when it has no chart.
+     * Report Builder page for a report.
      *
-     * The chart report is created with the same context and audience as the data report, so a viewer
-     * who passed {@see query::current_user_can_view_report()} may open it too (chart.php relies on the
-     * same fact when it redirects to it).
-     *
-     * @param \stdClass $rec The query record (needs chartmeta).
-     * @param query $query The published query.
-     * @return \moodle_url|null
+     * @param int $reportid Report Builder report id.
+     * @return \moodle_url
      */
-    private static function chart_url(\stdClass $rec, query $query): ?\moodle_url {
-        // The chart lookup scans plugin config when nothing is stored, so only ask for queries that
-        // are configured with a chart rather than paying that for every report in the list.
-        $chartmeta = $rec->chartmeta ? json_decode($rec->chartmeta, true) : [];
-        if (empty($chartmeta['type']) || $chartmeta['type'] === 'none') {
-            return null;
-        }
-
-        $chartreportid = $query->chart_report_id();
-        if (!$chartreportid) {
-            return null;
-        }
-        return new \moodle_url('/reportbuilder/view.php', ['id' => $chartreportid]);
+    private static function report_url(int $reportid): \moodle_url {
+        return new \moodle_url('/reportbuilder/view.php', ['id' => $reportid]);
     }
 }
