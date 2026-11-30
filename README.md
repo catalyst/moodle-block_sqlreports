@@ -33,6 +33,15 @@ report viewer.
   unless the viewer has `block/sqlreports:viewhiddenreports`, and are then flagged "Hidden". A
   chart icon links to the bound chart report when one exists. Authors also get a "Manage reports"
   link, and the block shows "No reports available" when there is nothing to list.
+
+  > **Difference from Configurable Reports:** the old Configurable Reports block's "role in
+  > course" permission checks the viewer's role in the context of the page showing the block. So
+  > a teacher-only report appears on that teacher's course page but not on the front page or
+  > Dashboard. List mode instead uses the report's Report Builder audience, which does not depend
+  > on the page: a report is listed wherever its audience admits the viewer. This is the same
+  > check `/reportbuilder/view.php` applies when the link is followed. If you migrate from
+  > Configurable Reports, a staff-only site report may therefore appear on more pages than
+  > before; narrow its audience (e.g. *Has system role*) if that matters.
 - **Respects per-viewer access.** The block calls the same access path as the Report Builder
   viewer (`current_user_can_view_report()`) and fetches rows through the shared
   `fetch_rows_for_viewer()`. So one shared block instance shows **each viewer only their own
