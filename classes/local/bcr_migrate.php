@@ -75,6 +75,30 @@ final class bcr_migrate {
      * @return bcr_migration_item[] One item per old block, in id order.
      */
     public static function migrate(bool $dryrun = false): array {
+        if ($dryrun) {
+            return self::migrate_instances(true);
+        }
+
+        $lockfactory = \core\lock\lock_config::get_lock_factory('block_sqlreports');
+        $lock = $lockfactory->get_lock('bcr_migrate', 0);
+        if (!$lock) {
+            throw new \moodle_exception('locktimeout');
+        }
+
+        try {
+            return self::migrate_instances(false);
+        } finally {
+            $lock->release();
+        }
+    }
+
+    /**
+     * Preview or replace pending blocks. Non-dry runs must hold the migration lock.
+     *
+     * @param bool $dryrun Whether to preview without changing blocks.
+     * @return bcr_migration_item[] One item per old block, in id order.
+     */
+    private static function migrate_instances(bool $dryrun): array {
         global $DB;
 
         $items = [];
