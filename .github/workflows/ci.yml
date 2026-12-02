@@ -7,6 +7,8 @@ jobs:
   ci:
     uses: catalyst/catalyst-moodle-workflows/.github/workflows/ci.yml@main
     with:
+      # This is enabled in report_sql too.
+      enable_mssql: true
       # TEMPORARY workaround for catalyst-moodle-workflows#182: `add-plugin` doesn't install into the snapshot-based test site.
       # Revert to `moodle-plugin-ci add-plugin` once the shared workflow is fixed.
       extra_plugin_runners: |

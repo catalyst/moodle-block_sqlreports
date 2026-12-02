@@ -1,5 +1,14 @@
 # Plan: view `block_sqlreports` in the Moodle Mobile app
 
+## Status: list mode
+
+The list-of-reports display mode (`displaymode = list`) is served to the app by
+`classes/output/mobile.php`. It uses the same `block_sqlreports\local\report_list` scoping and
+access path as the web block, so the app shows the same reports to the same viewer. Each report is
+a link to `/reportbuilder/view.php`, and a link to its chart report is shown when one exists.
+Which reports appear is decided by report_sql's own view check, exactly as on the web. The app
+gets no "Manage reports" link. Table and chart modes are unchanged.
+
 ## Goal
 
 Surface the same published report (table or chart) that the web block renders, inside the

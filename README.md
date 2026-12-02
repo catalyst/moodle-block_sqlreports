@@ -26,6 +26,19 @@ report viewer.
   `report_sql` has published (`query::published_menu()`).
 - **Renders table or chart.** Display mode is `auto` (chart if the report has chart metadata,
   else table), or forced to `table` / `chart`.
+- **Lists reports.** Display mode `list` ("List of reports") shows links to published reports
+  instead of rendering one. Two toggles choose the sources: **Site reports** (reports not tied to
+  a course) and **Course reports** (reports for the course the block is on; empty on the front
+  page and Dashboard). Each viewer sees only the reports report_sql lets them open
+  (`current_user_can_view_report()`); the block adds no rules of its own. A chart icon links to
+  the report's chart when it has one. Authors also get a "Manage reports" link, and the block
+  shows "No reports available" when there is nothing to list.
+
+  > **Difference from Configurable Reports:** Configurable Reports decides who can see a report
+  > from the page the block is on, so a teachers-only report shows on that teacher's course page
+  > but not on the front page. List mode uses the report's audience instead, which is the same
+  > on every page. So a report can show on more pages than it did in Configurable Reports. To
+  > limit it, narrow the report's audience in report_sql.
 - **Respects per-viewer access.** The block calls the same access path as the Report Builder
   viewer (`current_user_can_view_report()`) and fetches rows through the shared
   `fetch_rows_for_viewer()`. So one shared block instance shows **each viewer only their own
@@ -53,8 +66,10 @@ Set via the block's edit form (`edit_form.php`):
 
 | Setting | String key | Notes |
 |---|---|---|
-| Report | `config_queryid` | Which published report to show |
-| Display as | `config_displaymode` | `auto` / `table` / `chart` |
+| Report | `config_queryid` | Which published report to show (table / chart modes) |
+| Display as | `config_displaymode` | `auto` / `table` / `chart` / `list` (list of reports) |
+| Show site reports | `config_showsitereports` | List mode only. Default on. Lists reports with no course, under "Site reports". |
+| Show course reports | `config_showcoursereports` | List mode only. Default on. Lists reports for the page's course, under "Course reports". Empty on the front page and Dashboard. |
 | Rows to show | `config_rowlimit` | `5` / `10` / `25` / `50` / `100` / **All**; default **All** (`0`). A numeric limit shows a "Show all" toggle in the block; All caps internally at 5000. |
 | Show "View full report" link | `config_showfull` | **Off by default** (keeps viewers in the block's course-scoped view). Turn on to add the full-report link, which is not course-scoped. |
 | Custom block title | `config_title` | Overrides the report name |
@@ -85,26 +100,36 @@ The block grants *placement*; the report's own Report Builder access still gates
 ## File map
 
 ```
-block_sqlreports.php   Block class: init, formats, get_content, table/chart rendering
+block_sqlreports.php   Block class: init, formats, get_content, table/chart/list rendering
+classes/display_mode.php  Display mode enum (auto / table / chart / list)
+classes/local/report_list.php  List-of-reports scoping and access (web + mobile)
+classes/local/report_list_section.php, report_list_item.php, section_type.php  List data types
 edit_form.php             Per-instance config form
 db/access.php             Capabilities
 lang/en/...               English strings
+templates/report_list.mustache  List-of-reports template (web)
 amd/src/expand.js         Client-side chart expand/fullscreen modal (ES6 source)
 amd/build/...             Built AMD (grunt output)
-styles.css                Chart modal / fullscreen layout
-tests/block_test.php      PHPUnit smoke tests
+styles.css                Chart modal / fullscreen layout, list styling
+tests/block_test.php      Block PHPUnit tests
+tests/local/report_list_test.php  report_list PHPUnit tests
+tests/output/mobile_test.php      Mobile output PHPUnit tests
+tests/classes/helper.php  Shared test helper trait
 version.php               Version, requires, dependency on report_sql
 ```
 
 ## Tests
 
-PHPUnit smoke tests in `tests/block_test.php` cover: class load + applicable formats, the
+PHPUnit tests in `tests/block_test.php` cover: class load + applicable formats, the
 editing-teacher capability default, the published-report picker feed, table rendering + footer
 link, chart mode emitting the Expand trigger, the row-count + "Show all"/"Show fewer" toggle, and
-empty content when unconfigured.
+empty content when unconfigured. `tests/local/report_list_test.php` covers the list mode's
+scoping, toggles, audiences, unpublished reports, and chart links.
+`tests/output/mobile_test.php` covers the mobile list output. Shared test plumbing lives in
+`tests/classes/helper.php`.
 
 ```bash
-vendor/bin/phpunit blocks/sqlreports/tests/block_test.php
+vendor/bin/phpunit --testsuite block_sqlreports_testsuite
 ```
 
 ## How this plugin was created
