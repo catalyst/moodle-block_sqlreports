@@ -31,6 +31,21 @@ final class bcr_migration_item {
     /** @var string Status: the block could not be migrated and was left untouched. */
     public const FAILED = 'failed';
 
+    /** @var int Configurable Reports block instance id. */
+    public readonly int $id;
+
+    /** @var string Where the block lives, e.g. the course name. */
+    public readonly string $location;
+
+    /** @var string The migration status. */
+    public readonly string $status;
+
+    /** @var string Why the migration failed; empty otherwise. */
+    public readonly string $detail;
+
+    /** @var int Replacement block instance id; 0 in a dry run or on failure. */
+    public readonly int $newid;
+
     /**
      * Constructor.
      *
@@ -41,11 +56,16 @@ final class bcr_migration_item {
      * @param int $newid Replacement block instance id; 0 in a dry run or on failure.
      */
     public function __construct(
-        public readonly int $id,
-        public readonly string $location,
-        public readonly string $status,
-        public readonly string $detail = '',
-        public readonly int $newid = 0
+        int $id,
+        string $location,
+        string $status,
+        string $detail = '',
+        int $newid = 0
     ) {
+        $this->id = $id;
+        $this->location = $location;
+        $this->status = $status;
+        $this->detail = $detail;
+        $this->newid = $newid;
     }
 }
