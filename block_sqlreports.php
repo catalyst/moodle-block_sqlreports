@@ -49,6 +49,15 @@ class block_sqlreports extends block_base {
     }
 
     /**
+     * Site-level settings page, which links to the Configurable Reports migration.
+     *
+     * @return bool
+     */
+    public function has_config(): bool {
+        return true;
+    }
+
+    /**
      * This block stores per-instance config (chosen report, display mode, …).
      *
      * @return bool

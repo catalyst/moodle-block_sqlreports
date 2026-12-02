@@ -77,6 +77,27 @@ Set via the block's edit form (`edit_form.php`):
 Multiple instances are allowed per page (`instance_allow_multiple()`), so you can pin several
 reports side by side.
 
+## Migrating from Configurable Reports
+
+Each `block_configurable_reports` block can be replaced with a "List of reports" block in one step.
+It works from database rows only, so it still runs after Configurable Reports has been removed from
+disk.
+
+1. Import the reports with report_sql (**Import from Configurable Reports**), then publish them and
+   set each report's audience there. This plugin does not import or publish reports, and Configurable
+   Reports permissions are not migrated.
+2. Open **Site administration > Plugins > Blocks > SQL report** and follow the migration link
+   (`/blocks/sqlreports/migrate_bcr.php`). It lists the blocks it will replace; confirm to run it.
+   Or from the command line: `php blocks/sqlreports/cli/migrate_bcr.php --dry-run`, then without
+   `--dry-run`.
+
+Each new block keeps the old block's page placement (context, pages, region, weight), its per-page
+hidden/shown state, per-user collapsed state, the `moodle/block:view` and `moodle/block:edit`
+permission overrides, its title, and its "global" / "course" report settings (as "Show site reports"
+and "Show course reports"). Configurable Reports' default title is not carried over. Each block is
+migrated in its own transaction, so one failure leaves that block unchanged and the rest go ahead.
+Blocks already replaced are gone, so running it again is safe.
+
 ## Capabilities
 
 Defined in `db/access.php`:
@@ -103,6 +124,9 @@ The block grants *placement*; the report's own Report Builder access still gates
 block_sqlreports.php   Block class: init, formats, get_content, table/chart/list rendering
 classes/display_mode.php  Display mode enum (auto / table / chart / list)
 classes/local/report_list.php  List-of-reports scoping and access (web + mobile)
+classes/local/bcr_migrate.php, bcr_migration_item.php  Configurable Reports block migration
+migrate_bcr.php, cli/migrate_bcr.php  Migration admin page and CLI
+settings.php              Admin settings page (links to the migration)
 classes/local/report_list_section.php, report_list_item.php, section_type.php  List data types
 edit_form.php             Per-instance config form
 db/access.php             Capabilities
@@ -114,6 +138,7 @@ styles.css                Chart modal / fullscreen layout, list styling
 tests/block_test.php      Block PHPUnit tests
 tests/local/report_list_test.php  report_list PHPUnit tests
 tests/output/mobile_test.php      Mobile output PHPUnit tests
+tests/local/bcr_migrate_test.php  Configurable Reports migration PHPUnit tests
 tests/classes/helper.php  Shared test helper trait
 version.php               Version, requires, dependency on report_sql
 ```

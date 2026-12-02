@@ -25,8 +25,8 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'block_sqlreports';
-$plugin->release      = 2026113001;
-$plugin->version      = 2026113001;
+$plugin->release      = 2026120201;
+$plugin->version      = 2026120201;
 $plugin->requires     = 2024100100; // Moodle 4.5+ for stable Reportbuilder API.
 $plugin->maturity     = MATURITY_ALPHA;
 $plugin->supported    = [405, 503];

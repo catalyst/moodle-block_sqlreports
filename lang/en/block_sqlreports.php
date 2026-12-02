@@ -24,6 +24,21 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['bcrmigrate'] = 'Migrate Configurable Reports blocks';
+$string['bcrmigrate_colbefore'] = 'Configurable Reports block';
+$string['bcrmigrate_collocation'] = 'Location';
+$string['bcrmigrate_colresult'] = 'Result';
+$string['bcrmigrate_confirm'] = 'Migrate {$a} block(s)';
+$string['bcrmigrate_done'] = '{$a} block(s) migrated to SQL report list blocks.';
+$string['bcrmigrate_failed'] = '{$a} block(s) could not be migrated and were left unchanged. See the reasons below.';
+$string['bcrmigrate_intro'] = 'Replaces each Configurable Reports block with a SQL report block that lists reports. Each new block keeps the old block\'s position, the pages it appears on, its hidden or shown state, who can see or edit it, its title, and its site and course report settings. This does not import or publish any reports. Do that in SQL data sources first, and set each report\'s audience there. Configurable Reports permissions are not migrated.';
+$string['bcrmigrate_link'] = 'Go to the Configurable Reports migration';
+$string['bcrmigrate_none'] = 'There are no Configurable Reports blocks to migrate.';
+$string['bcrmigrate_preview'] = 'These blocks will be replaced:';
+$string['bcrmigrate_settingsdesc'] = 'Moving from Configurable Reports? Replace its blocks with SQL report list blocks.';
+$string['bcrmigrate_statusfailed'] = 'Failed: {$a}';
+$string['bcrmigrate_statusmigrated'] = 'Migrated';
+$string['bcrmigrate_statuswill'] = 'Will be replaced';
 $string['blocktitle'] = 'Custom block title';
 $string['choosereport'] = 'Choose a report…';
 $string['configlayout'] = 'Table layout';
@@ -83,6 +98,7 @@ $string['showsitereports_help'] = 'List the published reports that are not tied 
 $string['sitereports'] = 'Site reports';
 $string['sqlreports:addinstance'] = 'Add a new SQL report block';
 $string['sqlreports:myaddinstance'] = 'Add a new SQL report block to the Dashboard';
+$string['unknown'] = 'Unknown';
 $string['viewchartfor'] = 'View chart for {$a}';
 $string['viewfull'] = 'View full report';
 $string['viewfull_title'] = 'Opens the complete report with every row you are allowed to see. Unlike this block, it is not limited to the current course.';
