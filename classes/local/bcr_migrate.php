@@ -197,6 +197,16 @@ final class bcr_migrate {
                 $override->contextid = $newcontext->id;
                 $DB->insert_record('role_capabilities', $override);
             }
+            $userids = $DB->get_fieldset_select(
+                'role_assignments',
+                'DISTINCT userid',
+                'contextid = :contextid',
+                ['contextid' => $oldcontext->id]
+            );
+            $DB->set_field('role_assignments', 'contextid', $newcontext->id, ['contextid' => $oldcontext->id]);
+            foreach ($userids as $userid) {
+                mark_user_dirty($userid);
+            }
             $oldcontext->delete();
         }
 
