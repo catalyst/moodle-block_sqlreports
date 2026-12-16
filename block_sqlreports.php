@@ -440,6 +440,10 @@ class block_sqlreports extends block_base {
         int $pagecourseid,
         array $hide = []
     ): string {
+        // Report Builder's AJAX paging/sorting re-creates the report without this request, so remember
+        // the block's course for the datasource to reapply (0 on the site front page / dashboard).
+        \report_sql\local\page_course::remember($reportid, $pagecourseid);
+
         try {
             $report = \core_reportbuilder\manager::get_report_from_id($reportid);
         } catch (\moodle_exception $e) {
