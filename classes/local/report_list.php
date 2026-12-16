@@ -44,14 +44,14 @@ final class report_list {
         $sections = [];
 
         if ($showsite) {
-            $items = self::items_for_course(0);
+            $items = self::items_for_course(0, $pagecourseid);
             if ($items) {
                 $sections[] = new report_list_section(section_type::Site, $items);
             }
         }
 
         if ($showcourse && $pagecourseid > 0 && $pagecourseid !== (int) SITEID) {
-            $items = self::items_for_course($pagecourseid);
+            $items = self::items_for_course($pagecourseid, $pagecourseid);
             if ($items) {
                 $sections[] = new report_list_section(section_type::Course, $items);
             }
@@ -77,9 +77,10 @@ final class report_list {
      * Published reports bound to a course (0 = site) that the viewer may open, sorted by name.
      *
      * @param int $courseid Course id, or 0 for site reports.
+     * @param int $pagecourseid Course the block is on, passed to the report so it can scope its rows.
      * @return report_list_item[]
      */
-    private static function items_for_course(int $courseid): array {
+    private static function items_for_course(int $courseid, int $pagecourseid): array {
         global $DB;
 
         $records = $DB->get_records(
@@ -99,8 +100,8 @@ final class report_list {
             // access check is needed for its link (chart.php relies on the same fact).
             $items[] = new report_list_item(
                 name: format_string($rec->name),
-                url: self::report_url((int) $rec->reportid),
-                charturl: empty($rec->chartreportid) ? null : self::report_url((int) $rec->chartreportid),
+                url: self::report_url((int) $rec->reportid, $pagecourseid),
+                charturl: empty($rec->chartreportid) ? null : self::report_url((int) $rec->chartreportid, $pagecourseid),
             );
         }
 
@@ -113,9 +114,14 @@ final class report_list {
      * Report Builder page for a report.
      *
      * @param int $reportid Report Builder report id.
+     * @param int $pagecourseid Course the block is on; 0 or SITEID adds no course scope.
      * @return \moodle_url
      */
-    private static function report_url(int $reportid): \moodle_url {
-        return new \moodle_url('/reportbuilder/view.php', ['id' => $reportid]);
+    private static function report_url(int $reportid, int $pagecourseid): \moodle_url {
+        $url = new \moodle_url('/reportbuilder/view.php', ['id' => $reportid]);
+        if ($pagecourseid > 0 && $pagecourseid !== (int) SITEID) {
+            $url->param('pagecourseid', $pagecourseid);
+        }
+        return $url;
     }
 }

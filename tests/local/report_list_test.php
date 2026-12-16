@@ -113,6 +113,23 @@ final class report_list_test extends \advanced_testcase {
     }
 
     /**
+     * Links carry the block's course so the report can scope its rows; the site front page adds nothing.
+     */
+    public function test_links_carry_the_page_course(): void {
+        $this->resetAfterTest();
+        $this->setAdminUser();
+
+        $course = $this->getDataGenerator()->create_course();
+        $this->make_report('Site report');
+
+        $oncourse = report_list::for_viewer(pagecourseid: (int) $course->id, showsite: true, showcourse: true);
+        $this->assertSame((int) $course->id, (int) $oncourse[0]->items[0]->url->get_param('pagecourseid'));
+
+        $onsite = report_list::for_viewer(pagecourseid: (int) SITEID, showsite: true, showcourse: true);
+        $this->assertNull($onsite[0]->items[0]->url->get_param('pagecourseid'));
+    }
+
+    /**
      * Turning off a toggle drops that whole section.
      */
     public function test_section_toggles_drop_their_section(): void {
