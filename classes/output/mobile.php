@@ -130,7 +130,7 @@ class mobile {
         $rowlimit = (int) ($config->rowlimit ?? 0);
 
         try {
-            $rows  = $query->fetch_rows_for_viewer($rowlimit, $pagecourseid);
+            $rows  = $query->fetch_rows_for_viewer(rowlimit: $rowlimit, pagecourseid: $pagecourseid);
             $total = $query->count_rows_for_viewer($pagecourseid);
         } catch (\moodle_exception $e) {
             // Misconfigured filter column (fails closed). Neutral message, never raw rows.

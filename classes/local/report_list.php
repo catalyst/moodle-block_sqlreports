@@ -44,14 +44,14 @@ final class report_list {
         $sections = [];
 
         if ($showsite) {
-            $items = self::items_for_course(0, $pagecourseid);
+            $items = self::items_for_course(courseid: 0, pagecourseid: $pagecourseid);
             if ($items) {
                 $sections[] = new report_list_section(section_type::Site, $items);
             }
         }
 
         if ($showcourse && $pagecourseid > 0 && $pagecourseid !== (int) SITEID) {
-            $items = self::items_for_course($pagecourseid, $pagecourseid);
+            $items = self::items_for_course(courseid: $pagecourseid, pagecourseid: $pagecourseid);
             if ($items) {
                 $sections[] = new report_list_section(section_type::Course, $items);
             }
