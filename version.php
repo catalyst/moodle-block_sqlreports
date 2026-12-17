@@ -25,12 +25,12 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component    = 'block_sqlreports';
-$plugin->release      = 2026120201;
-$plugin->version      = 2026120201;
+$plugin->release      = 2026121701;
+$plugin->version      = 2026121701;
 $plugin->requires     = 2024100100; // Moodle 4.5+ for stable Reportbuilder API.
 $plugin->maturity     = MATURITY_ALPHA;
 $plugin->supported    = [405, 503];
 $plugin->dependencies = [
     // See https://github.com/marcusgreen/report_sql — chart_svg server-side SVG renderer.
-    'report_sql' => 2026080300,
+    'report_sql' => 2026121700,
 ];

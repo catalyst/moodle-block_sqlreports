@@ -130,7 +130,7 @@ class mobile {
         $rowlimit = (int) ($config->rowlimit ?? 0);
 
         try {
-            $rows  = $query->fetch_rows_for_viewer($rowlimit, $pagecourseid);
+            $rows  = $query->fetch_rows_for_viewer(rowlimit: $rowlimit, pagecourseid: $pagecourseid);
             $total = $query->count_rows_for_viewer($pagecourseid);
         } catch (\moodle_exception $e) {
             // Misconfigured filter column (fails closed). Neutral message, never raw rows.
@@ -138,7 +138,11 @@ class mobile {
             return self::wrap($OUTPUT, $data);
         }
 
-        if ($rows) {
+        // Honour the instance's hidden columns, as the web block does.
+        $hide = array_map('strval', (array) ($config->hidecolumns ?? []));
+        $rows = array_map(static fn(array $row): array => array_diff_key($row, array_flip($hide)), $rows);
+
+        if ($rows && $rows[0]) {
             $data['hasrows'] = true;
             $data['headers'] = array_map(
                 static fn($h): array => ['label' => (string) $h],
@@ -165,6 +169,9 @@ class mobile {
         $showfull = (bool) ($config->showfull ?? 0);
         if ($showfull && !empty($rec->reportid)) {
             $url = new moodle_url('/reportbuilder/view.php', ['id' => (int) $rec->reportid]);
+            if ($pagecourseid > 0) {
+                $url->param(\report_sql\local\page_course::PARAM, $pagecourseid);
+            }
             $data['fullurl'] = $url->out(false);
         }
 

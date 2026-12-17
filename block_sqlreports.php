@@ -173,7 +173,7 @@ class block_sqlreports extends block_base {
         }
 
         try {
-            $rows  = $query->fetch_rows_for_viewer($fetchlimit, $pagecourseid);
+            $rows  = $query->fetch_rows_for_viewer(rowlimit: $fetchlimit, pagecourseid: $pagecourseid);
             $total = $query->count_rows_for_viewer($pagecourseid);
         } catch (\moodle_exception $e) {
             // Misconfigured filter column (fails closed). Show a neutral message, never raw rows.
@@ -440,6 +440,10 @@ class block_sqlreports extends block_base {
         int $pagecourseid,
         array $hide = []
     ): string {
+        // Report Builder's AJAX paging/sorting re-creates the report without this request, so remember
+        // the block's course for the datasource to reapply (0 on the site front page / dashboard).
+        \report_sql\local\page_course::remember(reportid: $reportid, courseid: $pagecourseid);
+
         try {
             $report = \core_reportbuilder\manager::get_report_from_id($reportid);
         } catch (\moodle_exception $e) {
